@@ -4,13 +4,13 @@
 // agar Tahap 1 (3 ESP32 paralel) & Tahap 2 (1 ESP32 Master) tetap bisa diuji di GitHub Pages.
 
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyDLm8hE8fu7DUnw6rRrL9vEDk70hR1zkDA",
+  authDomain: "mmwave-223-461f3.firebaseapp.com",
+  databaseURL: "https://mmwave-223-461f3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "mmwave-223-461f3",
+  storageBucket: "mmwave-223-461f3.firebasestorage.app",
+  messagingSenderId: "755493702813",
+  appId: "1:755493702813:web:c5fb873d24464211001874"
 };
 
 export const appSettings = {
