@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Keselamatan Kerja mmWave — Tahap 1 (3 Node) &amp; Tahap 2 (Master)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW (Firebase Auth Gate + Mode Demo) -->
+  <main id="loginView" class="auth-shell">
+    <section class="auth-card" aria-labelledby="authTitle">
+      <div class="auth-header">
+        <div>
+          <h1 id="authTitle" class="auth-title">mmWave Safety Monitor</h1>
+          <p class="auth-subtitle">Dashboard monitoring IoT (Read-Only) 3 Node &amp; Master ESP32 sensor HLK-LD2410C</p>
+        </div>
+        <button id="loginThemeBtn" type="button" class="btn btn-sm" aria-label="Ganti tema">Tema</button>
+      </div>
+
+      <div id="firebaseConfigNotice" class="notice-box hidden">
+        <strong>Firebase belum dikonfigurasi.</strong> Isi kredensial proyek Firebase di
+        <code class="mono">firebase-config.js</code> saat Firebase sudah dibuat.
+        Sementara itu, Anda dapat meninjau tampilan Tahap 1 (3 Radar Paralel) &amp; Tahap 2 (1 Master) lewat <strong>Mode Demo</strong>.
+      </div>
+
+      <div id="authErrorBox" class="notice-box error hidden" role="alert"></div>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label for="emailInput" class="form-label">Email</label>
+          <input id="emailInput" type="email" class="input" placeholder="nama@email.com" autocomplete="email" required />
+        </div>
+
+        <div class="form-group">
+          <label for="passwordInput" class="form-label">Password</label>
+          <input id="passwordInput" type="password" class="input" placeholder="Masukkan password" autocomplete="current-password" required />
+        </div>
+
+        <div class="auth-actions">
+          <button id="loginSubmitBtn" type="submit" class="btn btn-primary">Masuk dengan Firebase Auth</button>
+        </div>
+
+        <div class="auth-links">
+          <button id="resetPwdBtn" type="button" class="link-btn">Lupa password? Kirim email reset</button>
+          <span class="card-meta mono">Firebase Auth + RTDB</span>
+        </div>
+      </form>
+
+      <div class="divider-text">atau</div>
+
+      <div class="auth-actions" style="margin-top: 8px;">
+        <button id="demoModeBtn" type="button" class="btn">Masuk Mode Demo (Tahap 1 &amp; Tahap 2)</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- DASHBOARD VIEW (Read-Only Monitoring) -->
+  <div id="dashboardView" class="app-shell hidden">
+    <!-- Top Navbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-group">
+          <span class="brand">mmWave Safety Monitor</span>
+          <span class="brand-sub">HLK-LD2410C · Lengan Robot &amp; Konveyor (Monitoring IoT)</span>
+        </div>
+
+        <span id="sourceBadge" class="badge badge-warning">
+          <span class="badge-dot"></span>
+          <span id="sourceText">MODE DEMO</span>
+        </span>
+
+        <div id="stageTabs" class="tabs" role="tablist" aria-label="Pilih tahapan pengujian">
+          <button type="button" class="tab-btn" data-stage="stage1" data-active="true">Tahap 1: 3 Node Paralel (A·B·C)</button>
+          <button type="button" class="tab-btn" data-stage="stage2" data-active="false">Tahap 2: 1 ESP32 Master</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="soundToggleBtn" type="button" class="btn btn-sm">Alert Suara: Off</button>
+        <button id="themeToggleBtn" type="button" class="btn btn-sm">Tema</button>
+        <span id="userBadge" class="card-meta mono">demo@lokal</span>
+        <button id="logoutBtn" type="button" class="btn btn-sm">Keluar</button>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         TAHAP 1: 3 ESP32 PARALEL (1 ESP32 = 1 METODE)
+    ========================================================== -->
+    <section id="stage1View">
+      <!-- Editable Node IDs Bar (sesuaikan dengan nama JSON di Firebase RTDB) -->
+      <form id="stage1NodesForm" class="config-bar">
+        <div class="node-inputs-grid">
+          <label class="node-field">
+            <span class="badge badge-primary">Metode A</span>
+            <input id="nodeIdInput0" type="text" class="input input-sm mono" value="esp32-mmwave-01" aria-label="Device ID Metode A" />
+          </label>
+          <label class="node-field">
+            <span class="badge badge-success">Metode B</span>
+            <input id="nodeIdInput1" type="text" class="input input-sm mono" value="esp32-mmwave-02" aria-label="Device ID Metode B" />
+          </label>
+          <label class="node-field">
+            <span class="badge badge-warning">Metode C</span>
+            <input id="nodeIdInput2" type="text" class="input input-sm mono" value="esp32-mmwave-03" aria-label="Device ID Metode C" />
+          </label>
+          <button type="submit" class="btn btn-sm">Terapkan Node</button>
+        </div>
+
+        <div id="stage1DemoControls" class="topbar-right">
+          <select id="s1ScenarioSelect" class="select select-sm" aria-label="Skenario uji Tahap 1">
+            <option value="s1_normal">S1: Mendekat (±1,0 m/s)</option>
+            <option value="s1_fast">S1: Mendekat Cepat (±1,5 m/s)</option>
+            <option value="s2_still">S2: Berdiri Diam (1,5 m)</option>
+            <option value="s3_cross">S3: Melintas 3,0 m (Peringatan)</option>
+            <option value="s4_machine">S4: Mesin Tanpa Manusia</option>
+            <option value="s6_empty">S6: Ruang Kosong</option>
+            <option value="manual">Manual (Seret Target)</option>
+          </select>
+          <button id="s1PauseBtn" type="button" class="btn btn-sm">Jeda</button>
+        </div>
+
+        <div id="stage1LiveMeta" class="card-meta mono hidden">
+          Mendengarkan 3 path RTDB secara paralel...
+        </div>
+      </form>
+
+      <!-- 3 Side-by-Side Radar & Zone Cards -->
+      <div class="stage1-grid">
+        <!-- Card Node 1: Metode A -->
+        <article id="nodeCard0" class="node-card">
+          <div class="node-card-head">
+            <div>
+              <div id="nodeTitle0" class="node-card-title mono">esp32-mmwave-01</div>
+              <div class="node-card-sub">Metode A: Ambang Terfilter · Lanazla</div>
+            </div>
+            <div class="topbar-right">
+              <span id="nodeConnBadge0" class="badge badge-warning">DEMO</span>
+              <span id="nodeZoneBadge0" class="badge badge-success">AMAN</span>
+            </div>
+          </div>
+
+          <canvas id="nodeRadar0" class="radar-canvas-sm interactive"></canvas>
+
+          <div class="node-metrics-grid">
+            <div class="kpi-tile">
+              <div class="kpi-label">Jarak Filter (N=5)</div>
+              <div id="nodeDist0" class="kpi-value mono tabular">-- m</div>
+              <div id="nodeRaw0" class="kpi-sub mono tabular">Raw: -- m</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Laju / Energi</div>
+              <div id="nodeVel0" class="kpi-value mono tabular">0.00 m/s</div>
+              <div id="nodeEnergy0" class="kpi-sub mono tabular">Energi: 0%</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Histeresis / Batas</div>
+              <div id="nodeExtra0" class="kpi-value mono tabular">3x baca</div>
+              <div class="kpi-sub">≤3,75m Warn · ≤2,25m Stop</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Status Relay</div>
+              <div id="nodeRelay0" class="kpi-value mono">TUTUP (JALAN)</div>
+              <div id="nodeHold0" class="kpi-sub mono tabular">Tahan: 0.0 dtk</div>
+            </div>
+          </div>
+
+          <div id="nodeFooter0" class="card-footer mono tabular">
+            UART: OK · Δt_IoT: -- ms · 38 µs
+          </div>
+        </article>
+
+        <!-- Card Node 2: Metode B -->
+        <article id="nodeCard1" class="node-card">
+          <div class="node-card-head">
+            <div>
+              <div id="nodeTitle1" class="node-card-title mono">esp32-mmwave-02</div>
+              <div class="node-card-sub">Metode B: Kalman Filter · Anderson</div>
+            </div>
+            <div class="topbar-right">
+              <span id="nodeConnBadge1" class="badge badge-warning">DEMO</span>
+              <span id="nodeZoneBadge1" class="badge badge-success">AMAN</span>
+            </div>
+          </div>
+
+          <canvas id="nodeRadar1" class="radar-canvas-sm interactive"></canvas>
+
+          <div class="node-metrics-grid">
+            <div class="kpi-tile">
+              <div class="kpi-label">Estimasi Jarak (d̂)</div>
+              <div id="nodeDist1" class="kpi-value mono tabular">-- m</div>
+              <div id="nodeRaw1" class="kpi-sub mono tabular">Raw: -- m</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Laju Kalman (v̂)</div>
+              <div id="nodeVel1" class="kpi-value mono tabular">0.00 m/s</div>
+              <div id="nodeEnergy1" class="kpi-sub mono tabular">Energi: 0%</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Prediksi τ</div>
+              <div id="nodeExtra1" class="kpi-value mono tabular">-- s</div>
+              <div class="kpi-sub">Bahaya dini bila τ ≤ 1,5 s</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Status Relay</div>
+              <div id="nodeRelay1" class="kpi-value mono">TUTUP (JALAN)</div>
+              <div id="nodeHold1" class="kpi-sub mono tabular">Tahan: 0.0 dtk</div>
+            </div>
+          </div>
+
+          <div id="nodeFooter1" class="card-footer mono tabular">
+            UART: OK · Δt_IoT: -- ms · 136 µs
+          </div>
+        </article>
+
+        <!-- Card Node 3: Metode C -->
+        <article id="nodeCard2" class="node-card">
+          <div class="node-card-head">
+            <div>
+              <div id="nodeTitle2" class="node-card-title mono">esp32-mmwave-03</div>
+              <div class="node-card-sub">Metode C: Fuzzy Sugeno · Suhesti</div>
+            </div>
+            <div class="topbar-right">
+              <span id="nodeConnBadge2" class="badge badge-warning">DEMO</span>
+              <span id="nodeZoneBadge2" class="badge badge-success">AMAN</span>
+            </div>
+          </div>
+
+          <canvas id="nodeRadar2" class="radar-canvas-sm interactive"></canvas>
+
+          <div class="node-metrics-grid">
+            <div class="kpi-tile">
+              <div class="kpi-label">Jarak Terukur</div>
+              <div id="nodeDist2" class="kpi-value mono tabular">-- m</div>
+              <div id="nodeRaw2" class="kpi-sub mono tabular">Raw: -- m</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Laju / Energi</div>
+              <div id="nodeVel2" class="kpi-value mono tabular">0.00 m/s</div>
+              <div id="nodeEnergy2" class="kpi-sub mono tabular">Energi: 0%</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Indeks Risiko (y*)</div>
+              <div id="nodeExtra2" class="kpi-value mono tabular">15.0</div>
+              <div class="kpi-sub">Warn ≥40 · Bahaya &gt;75</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Status Relay</div>
+              <div id="nodeRelay2" class="kpi-value mono">TUTUP (JALAN)</div>
+              <div id="nodeHold2" class="kpi-sub mono tabular">Tahan: 0.0 dtk</div>
+            </div>
+          </div>
+
+          <div id="nodeFooter2" class="card-footer mono tabular">
+            UART: OK · Δt_IoT: -- ms · 184 µs
+          </div>
+        </article>
+      </div>
+
+      <!-- Grafik Perbandingan 3 Node -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Perbandingan Jarak Real-Time 3 Node (Metode A vs B vs C)</h2>
+          <div class="legend-row">
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--chart-1)"></span>Node 1 (A)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--chart-2)"></span>Node 2 (B)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--chart-3)"></span>Node 3 (C)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--warning)"></span>Peringatan (3,75m)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--danger)"></span>Bahaya (2,25m)</span>
+          </div>
+        </div>
+        <canvas id="stage1CompareCanvas" class="compare-canvas"></canvas>
+      </section>
+    </section>
+
+    <!-- =========================================================
+         TAHAP 2: 1 ESP32 MASTER (UJI WAKTU HENTI ROBOT & KONVEYOR)
+    ========================================================== -->
+    <section id="stage2View" class="hidden">
+      <!-- Master Config & Active Method Bar -->
+      <div class="config-bar">
+        <form id="masterDeviceForm" class="topbar-left">
+          <label for="masterIdInput" class="card-meta">ESP32 Master:</label>
+          <input id="masterIdInput" type="text" class="input input-sm mono" style="width: 165px;" value="esp32-mmwave-01" />
+          <button type="submit" class="btn btn-sm">Set Master</button>
+          <span id="masterZoneBadge" class="badge badge-success">
+            <span class="badge-dot"></span>
+            <span id="masterZoneText">ZONA AMAN</span>
+          </span>
+          <span id="masterMethodBadge" class="badge badge-primary">
+            <span id="masterMethodText">Metode B: Kalman Filter</span>
+          </span>
+        </form>
+
+        <div id="stage2DemoControls" class="topbar-right">
+          <select id="s2MethodSelect" class="select select-sm" aria-label="Simulasi ganti metode pada ESP32 Master">
+            <option value="A">Firmware Master: Metode A</option>
+            <option value="B" selected>Firmware Master: Metode B</option>
+            <option value="C">Firmware Master: Metode C</option>
+          </select>
+          <select id="s2ScenarioSelect" class="select select-sm" aria-label="Skenario uji Master">
+            <option value="s1_normal">S1: Mendekat (±1,0 m/s)</option>
+            <option value="s1_fast">S1: Mendekat Cepat (±1,5 m/s)</option>
+            <option value="s2_still">S2: Berdiri Diam (1,5 m)</option>
+            <option value="s3_cross">S3: Melintas 3,0 m (Peringatan)</option>
+            <option value="s4_machine">S4: Mesin Tanpa Manusia</option>
+            <option value="s6_empty">S6: Ruang Kosong</option>
+            <option value="manual">Manual (Seret Target)</option>
+          </select>
+          <button id="s2PauseBtn" type="button" class="btn btn-sm">Jeda</button>
+        </div>
+
+        <div id="stage2LiveMeta" class="card-meta mono hidden">
+          Menunggu data Master ESP32 dari Firebase RTDB...
+        </div>
+      </div>
+
+      <!-- Dynamic Alert Banner -->
+      <div id="alertBanner" class="alert-banner hidden" role="status">
+        <span id="alertBannerText"></span>
+        <span id="alertBannerMeta" class="mono tabular"></span>
+      </div>
+
+      <!-- 5 Hardware & Safety Mitigation Cards -->
+      <section class="safety-strip" aria-label="Status perangkat keras Master">
+        <div class="safety-card">
+          <div class="safety-card-label">Lengan Robot</div>
+          <div id="robotStateVal" class="safety-card-value">BEROPERASI</div>
+          <div id="robotStateSub" class="safety-card-sub">Sinyal izin-jalan aktif</div>
+        </div>
+        <div class="safety-card">
+          <div class="safety-card-label">Konveyor</div>
+          <div id="conveyorStateVal" class="safety-card-value">BEROPERASI</div>
+          <div id="conveyorStateSub" class="safety-card-sub">Jalur catu motor tertutup</div>
+        </div>
+        <div class="safety-card">
+          <div class="safety-card-label">Relay Fail-Safe (NO)</div>
+          <div id="relayStateVal" class="safety-card-value">ENERGI (TUTUP)</div>
+          <div id="relayStateSub" class="safety-card-sub">Tahan Bahaya: 0.0 dtk</div>
+        </div>
+        <div class="safety-card">
+          <div class="safety-card-label">Indikator &amp; UART Node</div>
+          <div id="nodeIoVal" class="safety-card-value">LED AMAN</div>
+          <div id="nodeIoSub" class="safety-card-sub">Buzzer: OFF · UART: OK</div>
+        </div>
+        <div class="safety-card">
+          <div class="safety-card-label">Waktu Henti &amp; IoT</div>
+          <div id="iotPerfVal" class="safety-card-value mono tabular">Stop: -- ms</div>
+          <div id="iotPerfSub" class="safety-card-sub mono tabular">Δt_IoT: -- ms · -- µs</div>
+        </div>
+      </section>
+
+      <!-- Toolbar: Chart Mode Tabs -->
+      <div class="toolbar">
+        <div id="s2ChartTabs" class="tabs card-tabs" role="tablist" aria-label="Mode grafik Master">
+          <button type="button" class="tab-btn" data-mode="distance" data-active="true">Tren Jarak &amp; Zona</button>
+          <button type="button" class="tab-btn" data-mode="risk" data-active="false">Energi &amp; Risiko Fuzzy</button>
+          <button type="button" class="tab-btn" data-mode="gates" data-active="false">Gerbang Jarak (G0–G8)</button>
+        </div>
+        <span class="card-meta mono">Ganti metode A / B / C pada ESP32 Master untuk membandingkan waktu henti konveyor</span>
+      </div>
+
+      <!-- Main 2-Column Master Grid -->
+      <div class="main-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Radar Master Zona Kerja (±60° · 0–6 m)</h2>
+            <span id="masterRadarHint" class="card-meta">Klik/seret target (Mode Demo)</span>
+          </div>
+
+          <canvas id="masterRadarCanvas" class="radar-canvas interactive"></canvas>
+
+          <div class="card-footer">
+            <span id="masterPolarReadout" class="mono tabular">Az: +0° · R: -- · G0</span>
+            <span id="zoneLimitsTag" class="card-meta mono tabular">Bahaya ≤2,25m · Peringatan ≤3,75m</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="kpi-grid">
+            <div class="kpi-tile">
+              <div class="kpi-label">Jarak Olahan</div>
+              <div id="kpiDistVal" class="kpi-value mono tabular">-- m</div>
+              <div id="kpiDistRaw" class="kpi-sub mono tabular">Raw: -- m</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Laju Mendekat (v)</div>
+              <div id="kpiVelVal" class="kpi-value mono tabular">0.00 m/s</div>
+              <div class="kpi-sub">Positif = mendekat</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Energi Sinyal (E)</div>
+              <div id="kpiEnergyVal" class="kpi-value mono tabular">0%</div>
+              <div id="kpiEnergySub" class="kpi-sub mono tabular">G 0 · D 0</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Prediksi τ (Kalman)</div>
+              <div id="kpiTauVal" class="kpi-value mono tabular">-- s</div>
+              <div class="kpi-sub">Dini ≤ 1,5 s</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Risiko y* (Fuzzy)</div>
+              <div id="kpiRiskVal" class="kpi-value mono tabular">15.0</div>
+              <div class="kpi-sub">Bahaya &gt;75</div>
+            </div>
+          </div>
+
+          <div class="card-header">
+            <h2 id="s2ChartTitle" class="card-title">Tren Jarak &amp; Batas Zona</h2>
+            <div id="s2ChartLegend" class="legend-row"></div>
+          </div>
+
+          <canvas id="masterSignalCanvas" class="signal-canvas"></canvas>
+
+          <div id="masterPacketStrip" class="packet-strip mono tabular">
+            MASTER=esp32-mmwave-01 · METODE=B · ZONA=AMAN · RELAY=CLOSE · STOP=--ms
+          </div>
+        </section>
+      </div>
+
+      <!-- Rekap Perbandingan Waktu Henti per Metode pada Master ESP32 -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Rekap Waktu Henti Master ESP32 per Metode (A vs B vs C)</h2>
+          <button id="resetBenchmarkBtn" type="button" class="btn btn-sm">Reset Rekap</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Metode Firmware Master</th>
+                <th>Jumlah Auto-Stop</th>
+                <th>Waktu Henti Terakhir</th>
+                <th>Rata-rata Waktu Henti</th>
+                <th>Rata-rata Siklus ESP32</th>
+                <th>Rata-rata Δt_IoT</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- =========================================================
+         SHARED BOTTOM GRID: LOG IOT + EXPORT CSV & SCHEMA JSON
+    ========================================================== -->
+    <div class="bottom-grid">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Log Notifikasi IoT &amp; Pengujian (Subbab 3.3.5)</h2>
+          <div class="topbar-right">
+            <button id="exportCsvBtn" type="button" class="btn btn-sm">Export CSV</button>
+            <button id="clearLogBtn" type="button" class="btn btn-sm">Bersihkan</button>
+          </div>
+        </div>
+
+        <div class="iot-stats-row mono tabular">
+          <span id="statTotalLogs">Total Log: 0</span>
+          <span id="statWarnCount">Peringatan: 0</span>
+          <span id="statDangerCount">Bahaya: 0</span>
+          <span id="statAvgLatency">Rata-rata Δt_IoT: -- ms</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Tahap</th>
+                <th>Node</th>
+                <th>Mtd</th>
+                <th>Zona</th>
+                <th>Jarak</th>
+                <th>Laju</th>
+                <th>Relay</th>
+                <th>Stop / Δt_IoT</th>
+              </tr>
+            </thead>
+            <tbody id="eventTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Format JSON Firebase RTDB (Tahap 1 &amp; Tahap 2)</h2>
+          <button id="copySchemaBtn" type="button" class="btn btn-sm">Salin JSON</button>
+        </div>
+        <div id="rtdbPathsSummary" class="card-meta mono" style="margin-bottom: 8px;">
+          Tahap 1: devices/esp32-mmwave-01..03/latest · Tahap 2: devices/esp32-mmwave-01/latest
+        </div>
+        <pre id="schemaCode" class="schema-code mono"></pre>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
